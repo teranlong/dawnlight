@@ -28,9 +28,19 @@ jobs:
         run: |
           test -n "$KEYSTORE_BASE64"
           mkdir -p "$HOME/.android"
+          # The runner image points Android tools elsewhere; make Gradle read the key from here.
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
           echo "$KEYSTORE_BASE64" | base64 -d > "$HOME/.android/debug.keystore"
       - name: Unit tests, lint and debug build
         run: ./gradlew test lintDebug assembleDebug --stacktrace
+      # A wrong key would publish APKs that cannot update the installed apps.
+      - name: Check signing certificate
+        if: github.event_name != 'pull_request'
+        run: |
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          for apk in phone/build/outputs/apk/debug/*.apk app/build/outputs/apk/debug/*.apk; do
+            "$signer" verify --print-certs "$apk" | grep -q "SHA-256 digest: 92b28954346f0523f21c5471f98d8d2d78f00ea469a7a5768749ee3f0a26ff0a"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
