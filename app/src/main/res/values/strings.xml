@@ -4,6 +4,7 @@
     <string name="tile_label">Next smart alarm</string>
 
     <!-- Home -->
+    <string name="managed_by_phone">Edit alarms on your phone</string>
     <string name="home_empty">No alarms yet.\nTap + to add your first smart wake-up.</string>
     <string name="in_duration">in %1$s</string>
     <string name="window_open">window open</string>

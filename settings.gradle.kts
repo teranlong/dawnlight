@@ -21,3 +21,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Dawnlight"
 include(":app")
+include(":shared")
+include(":phone")

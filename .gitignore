@@ -19,3 +19,5 @@ keystore.properties
 /ml/.venv/
 /ml/out/
 __pycache__/
+/shared/build/
+/phone/build/

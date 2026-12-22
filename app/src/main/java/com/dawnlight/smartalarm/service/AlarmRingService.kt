@@ -26,6 +26,8 @@ import com.dawnlight.smartalarm.alarm.AlarmScheduler
 import com.dawnlight.smartalarm.data.AppStore
 import com.dawnlight.smartalarm.sleep.SleepStage
 import com.dawnlight.smartalarm.sleep.WakeReason
+import com.dawnlight.smartalarm.sync.PhoneSync
+import com.dawnlight.smartalarm.sync.RingStatus
 import com.dawnlight.smartalarm.ui.RingActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,9 +67,16 @@ class AlarmRingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_DISMISS -> { stopRinging(); return START_NOT_STICKY }
+            ACTION_DISMISS -> {
+                _ringing.value?.let { PhoneSync.report(this, it.alarmId, RingStatus.DISMISSED, it.target) }
+                stopRinging()
+                return START_NOT_STICKY
+            }
             ACTION_SNOOZE -> {
-                _ringing.value?.let { AlarmScheduler.scheduleSnooze(this, it.alarmId, it.snoozeMinutes) }
+                _ringing.value?.let {
+                    val until = AlarmScheduler.scheduleSnooze(this, it.alarmId, it.snoozeMinutes)
+                    PhoneSync.report(this, it.alarmId, RingStatus.SNOOZED, it.target, until)
+                }
                 stopRinging()
                 return START_NOT_STICKY
             }
@@ -109,6 +118,8 @@ class AlarmRingService : Service() {
         } catch (e: Exception) {
             Log.w(TAG, "Direct activity start blocked; relying on full-screen intent", e)
         }
+        AlarmScheduler.cancelSnooze(this, alarmId)
+        PhoneSync.report(this, alarmId, RingStatus.RINGING, target)
         startRamp(vibrate = alarm?.vibrate ?: true, sound = alarm?.sound ?: true)
         return START_NOT_STICKY
     }
@@ -143,6 +154,7 @@ class AlarmRingService : Service() {
                 delay(STEP_MILLIS)
             }
             delay(MAX_RING_MILLIS - levels.size * STEP_MILLIS)
+            _ringing.value?.let { PhoneSync.report(this@AlarmRingService, it.alarmId, RingStatus.TIMED_OUT, it.target) }
             stopRinging() // silence after 10 minutes so the battery is not drained
         }
     }

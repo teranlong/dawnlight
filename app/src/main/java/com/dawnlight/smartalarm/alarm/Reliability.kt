@@ -6,6 +6,7 @@ import com.dawnlight.smartalarm.data.AppStore
 import com.dawnlight.smartalarm.data.SessionStore
 import com.dawnlight.smartalarm.service.AlarmRingService
 import com.dawnlight.smartalarm.sleep.WakeReason
+import com.dawnlight.smartalarm.sync.PhoneSync
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -44,6 +45,26 @@ object Reliability {
         prefs(context).edit().remove("armed_$alarmId").apply()
     }
 
+    fun noteSnooze(context: Context, alarmId: Int, at: Long) {
+        prefs(context).edit().putLong("snooze_$alarmId", at).apply()
+    }
+
+    fun clearSnooze(context: Context, alarmId: Int) {
+        prefs(context).edit().remove("snooze_$alarmId").apply()
+    }
+
+    /** A reboot drops the OS snooze alarm: arm it again, or ring now if it has only just passed. */
+    private fun restoreSnoozes(app: Context) {
+        val now = System.currentTimeMillis()
+        for ((key, value) in prefs(app).all) {
+            if (!key.startsWith("snooze_")) continue
+            val id = key.removePrefix("snooze_").toIntOrNull() ?: continue
+            val at = value as? Long ?: continue
+            if (now - at > LATE_RING_MILLIS) clearSnooze(app, id)
+            else AlarmScheduler.armSnooze(app, id, maxOf(at, now + 2_000L))
+        }
+    }
+
     fun dismissMissed(context: Context) {
         prefs(context).edit().remove("missed_alarm").remove("missed_deadline").apply()
         _missed.value = null
@@ -65,6 +86,8 @@ object Reliability {
         }
         try {
             AlarmScheduler.rescheduleAll(app)
+            restoreSnoozes(app)
+            PhoneSync.refresh(app)
         } catch (e: Exception) {
             Log.e(TAG, "reschedule failed", e)
         }

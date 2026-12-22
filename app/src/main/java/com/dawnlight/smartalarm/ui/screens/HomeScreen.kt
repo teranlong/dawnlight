@@ -59,7 +59,12 @@ fun HomeScreen(
     val next = AlarmMath.nextOf(data.alarms, now)
     val missed by Reliability.missed.collectAsState()
 
-    ListScreen(edgeIcon = R.drawable.ic_add, edgeLabel = stringResource(R.string.add_alarm), onEdge = onAdd) {
+    val managed = data.sourceId != null
+    ListScreen(
+        edgeIcon = R.drawable.ic_add,
+        edgeLabel = stringResource(R.string.add_alarm),
+        onEdge = if (managed) null else onAdd,
+    ) {
         item {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp)) {
                 if (next != null) {
@@ -145,13 +150,17 @@ fun HomeScreen(
                 )
             }
         }
-        if (data.alarms.isEmpty()) {
+        if (managed) {
+            item { BodyText(stringResource(R.string.managed_by_phone)) }
+        }
+        if (data.alarms.isEmpty() && !managed) {
             item { BodyText(stringResource(R.string.home_empty)) }
         }
         data.alarms.forEach { alarm ->
             item(key = alarm.id) {
                 SplitSwitchButton(
                     checked = alarm.enabled,
+                    enabled = !managed,
                     onCheckedChange = { onToggle(alarm, it) },
                     toggleContentDescription = Format.clock(context, alarm.hour, alarm.minute),
                     onContainerClick = { onEdit(alarm) },

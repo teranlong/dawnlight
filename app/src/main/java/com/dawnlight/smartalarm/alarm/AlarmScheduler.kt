@@ -61,12 +61,12 @@ object AlarmScheduler {
         val track = trackingIntent(context, alarm.id)
         if (occ.isSmart) {
             val trackAt = occ.windowStart - preRollMinutes * 60_000L
-            if (trackAt <= now) {
-                if (!SleepTrackingService.status.value.running) SleepTrackingService.start(context, manual = false)
-            } else if (canScheduleExact(am)) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trackAt, track)
-            } else {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trackAt, track)
+            // Always start through AlarmManager: a phone sync runs in the background, where
+            // Android may refuse a direct foreground-service start.
+            if (trackAt > now || !SleepTrackingService.status.value.running) {
+                val at = maxOf(trackAt, now + 2_000L)
+                if (canScheduleExact(am)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, track)
+                else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, track)
             }
         } else {
             am.cancel(track)
@@ -80,18 +80,32 @@ object AlarmScheduler {
         Reliability.clearArmed(context, alarmId)
     }
 
-    fun scheduleSnooze(context: Context, alarmId: Int, minutes: Int) {
-        val am = context.getSystemService(AlarmManager::class.java)
+    fun scheduleSnooze(context: Context, alarmId: Int, minutes: Int): Long {
         val at = System.currentTimeMillis() + minutes * 60_000L
-        val pi = PendingIntent.getBroadcast(
+        Reliability.noteSnooze(context, alarmId, at)
+        armSnooze(context, alarmId, at)
+        return at
+    }
+
+    fun armSnooze(context: Context, alarmId: Int, at: Long) {
+        val am = context.getSystemService(AlarmManager::class.java)
+        val pi = snoozeIntent(context, alarmId)
+        if (canScheduleExact(am)) am.setAlarmClock(AlarmManager.AlarmClockInfo(at, showIntent(context)), pi)
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    }
+
+    fun cancelSnooze(context: Context, alarmId: Int) {
+        context.getSystemService(AlarmManager::class.java).cancel(snoozeIntent(context, alarmId))
+        Reliability.clearSnooze(context, alarmId)
+    }
+
+    private fun snoozeIntent(context: Context, alarmId: Int) =
+        PendingIntent.getBroadcast(
             context, alarmId * 4 + 2,
             Intent(context, AlarmReceiver::class.java).setAction(ACTION_RING)
                 .putExtra(EXTRA_ALARM_ID, alarmId).putExtra(EXTRA_REASON, WakeReason.SNOOZE.name),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        if (canScheduleExact(am)) am.setAlarmClock(AlarmManager.AlarmClockInfo(at, showIntent(context)), pi)
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-    }
 
     /** Called whenever an occurrence rings (smart, deadline or exact). */
     fun markHandled(context: Context, alarmId: Int, deadline: Long) {

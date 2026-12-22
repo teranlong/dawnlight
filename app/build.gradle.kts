@@ -24,7 +24,7 @@ android {
         applicationId = "com.dawnlight.smartalarm"
         minSdk = 30          // Wear OS 3+
         targetSdk = 36
-        versionCode = 1
+        versionCode = System.getenv("DAWNLIGHT_VERSION_CODE")?.toInt() ?: 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -75,6 +75,8 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":shared"))
+    implementation(libs.play.services.wearable)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))

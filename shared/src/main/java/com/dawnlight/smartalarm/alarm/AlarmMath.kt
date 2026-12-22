@@ -35,6 +35,7 @@ object AlarmMath {
         for (offset in -1L..8L) {
             val date = today.plusDays(offset)
             if (alarm.days.isNotEmpty() && date.dayOfWeek.value !in alarm.days) continue
+            if (alarm.days.isEmpty() && alarm.date != null && date.toString() != alarm.date) continue
             val target = ZonedDateTime.of(date, java.time.LocalTime.of(alarm.hour, alarm.minute), zone)
             val occ = occurrenceFor(alarm, target.toInstant().toEpochMilli())
             if (occ.deadline > after) return occ
