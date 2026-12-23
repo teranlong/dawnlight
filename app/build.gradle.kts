@@ -21,10 +21,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.dawnlight.smartalarm"
+        applicationId = "io.github.teranlong.dawnlight"
         minSdk = 30          // Wear OS 3+
         targetSdk = 36
-        versionCode = System.getenv("DAWNLIGHT_VERSION_CODE")?.toInt() ?: 1
+        // Phone and watch share one Play listing, so their version codes must never collide.
+        versionCode = 100_000_000 + (System.getenv("DAWNLIGHT_VERSION_CODE")?.toInt() ?: 1)
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

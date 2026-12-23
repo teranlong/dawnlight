@@ -41,6 +41,29 @@ jobs:
           for apk in phone/build/outputs/apk/debug/*.apk app/build/outputs/apk/debug/*.apk; do
             "$signer" verify --print-certs "$apk" | grep -q "SHA-256 digest: 92b28954346f0523f21c5471f98d8d2d78f00ea469a7a5768749ee3f0a26ff0a"
           done
+      # Signed with the upload key; Google Play re-signs what devices install.
+      - name: Build Play bundles
+        if: github.event_name != 'pull_request'
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          DAWNLIGHT_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          DAWNLIGHT_KEY_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          DAWNLIGHT_KEY_ALIAS: upload
+          DAWNLIGHT_KEYSTORE: ${{ runner.temp }}/upload.jks
+        run: |
+          test -n "$UPLOAD_KEYSTORE_BASE64"
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$DAWNLIGHT_KEYSTORE"
+          ./gradlew :phone:bundleRelease :app:bundleRelease --stacktrace
+          mkdir play
+          cp phone/build/outputs/bundle/release/*.aab play/dawnlight-phone.aab
+          cp app/build/outputs/bundle/release/*.aab play/dawnlight-watch.aab
+          # An unsigned bundle would only be rejected later, at upload.
+          for aab in play/*.aab; do jarsigner -verify "$aab" | grep -q "jar verified"; done
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: play-bundles
+          path: play/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
